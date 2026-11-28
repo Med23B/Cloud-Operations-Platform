@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/med23b/demo-app@sha256:13ef06b1d6859e57a5427dde9be4bab8e241945295e8ea1153d6589e93434a4b
+          image: ghcr.io/med23b/demo-app@sha256:81ee2a9df38860f8521ced7fb96eaa786fce173260f67014f0ff016060382d89
           ports:
             - name: http
               containerPort: 8080
