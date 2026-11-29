@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: demo-app
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters:
+        selector:
+          matchExpressions:
+            - key: env
+              operator: Exists
+  template:
+    metadata:
+      name: 'demo-app-{{ .metadata.labels.env }}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/Med23B/Cloud-Operations-Platform.git
+        targetRevision: main
+        path: 'apps/demo-app/overlays/{{ .metadata.labels.env }}'
+      destination:
+        server: '{{ .server }}'
+        namespace: demo-app
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
