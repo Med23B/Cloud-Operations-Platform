@@ -5,4 +5,4 @@ resources:
   - httproute.yaml
 images:
   - name: ghcr.io/med23b/demo-app
-    digest: sha256:ca3391cff144cb5cdb5b34218cdb6fd23074f5ba866bf1326e365026e1fcc075
+    digest: sha256:593db2762f28e7d0faa7b7935512e50bbca349e362d44356641b48ae1cb19478
