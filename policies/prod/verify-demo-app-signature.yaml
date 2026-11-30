@@ -1,0 +1,26 @@
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-demo-app-signature
+spec:
+  attestors:
+    - name: githubActionsKeyless
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: https://github\.com/Med23B/demo-app/.*
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validationConfigurations:
+    required: true
+    verifyDigest: true
+  validations:
+    - expression: >-
+        images.containers.filter(image, image.startsWith("ghcr.io/med23b/demo-app")).map(image,
+        verifyImageSignatures(image, [attestors.githubActionsKeyless])).all(verified, verified > 0)
+      message: demo-app images in prod must be signed keyless by Med23B/demo-app GitHub Actions
