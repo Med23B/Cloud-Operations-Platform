@@ -36,7 +36,7 @@ spec:
               containerPort: 8080
           env:
             - name: ERROR_RATE
-              value: "0"
+              value: "0.2"
           readinessProbe:
             httpGet:
               path: /healthz
