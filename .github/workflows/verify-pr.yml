@@ -15,7 +15,7 @@ jobs:
     name: render-manifests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Render the dev overlay
         run: kubectl kustomize apps/demo-app/overlays/dev > /tmp/dev.yaml
       - name: Render the prod overlay
@@ -30,7 +30,7 @@ jobs:
     name: image-signature
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Verify the prod image was signed by the demo-app workflow
         run: |
