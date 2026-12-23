@@ -1,0 +1,58 @@
+name: promotion-checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/med23b/demo-app
+
+jobs:
+  render-manifests:
+    name: render-manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Render the dev overlay
+        run: kubectl kustomize apps/demo-app/overlays/dev > /tmp/dev.yaml
+      - name: Render the prod overlay
+        run: kubectl kustomize apps/demo-app/overlays/prod > /tmp/prod.yaml
+      - name: Prod must reference demo-app by exactly one digest
+        run: |
+          count="$(grep -cE 'image: ghcr\.io/med23b/demo-app@sha256:[0-9a-f]{64}' /tmp/prod.yaml || true)"
+          echo "digest references in prod: $count"
+          test "$count" -eq 1
+
+  image-signature:
+    name: image-signature
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+      - name: Verify the prod image was signed by the demo-app workflow
+        run: |
+          digest="$(sed -n -E 's/^[[:space:]]*digest:[[:space:]]*(sha256:[0-9a-f]{64}).*/\1/p' apps/demo-app/overlays/prod/kustomization.yaml | head -1)"
+          test -n "$digest"
+          echo "Checking ${IMAGE}@${digest}"
+          cosign verify "${IMAGE}@${digest}" \
+            --certificate-identity-regexp 'https://github\.com/Med23B/demo-app/.*' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+  promotion-gate:
+    name: promotion-gate
+    if: always()
+    needs: [render-manifests, image-signature]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every gate must have succeeded
+        env:
+          RENDER: ${{ needs.render-manifests.result }}
+          SIGNATURE: ${{ needs.image-signature.result }}
+        run: |
+          echo "render-manifests: $RENDER"
+          echo "image-signature: $SIGNATURE"
+          test "$RENDER" = "success"
+          test "$SIGNATURE" = "success"
