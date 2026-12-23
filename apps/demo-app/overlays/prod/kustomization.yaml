@@ -5,4 +5,4 @@ resources:
   - deployment.yaml
 images:
   - name: ghcr.io/med23b/demo-app
-    digest: sha256:c79325de9c637f4b7cab574efe9434ef2d413bf5b50618e4d3c7bd087046c0df
+    digest: sha256:593db2762f28e7d0faa7b7935512e50bbca349e362d44356641b48ae1cb19478
