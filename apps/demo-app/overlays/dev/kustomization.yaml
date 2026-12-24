@@ -8,4 +8,4 @@ resources:
   - loadgen.yaml
 images:
   - name: ghcr.io/med23b/demo-app
-    digest: sha256:a55ef3b514bee9470a6242c2bf2c95841b246d14e50ae02cf58167e06bd96470
+    digest: sha256:c5d8921664a5ba3eefbc9d19048e5a3903a28ef16d38581e23d6af3ba40116ff
