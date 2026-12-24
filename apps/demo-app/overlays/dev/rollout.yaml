@@ -37,6 +37,13 @@ spec:
           env:
             - name: ERROR_RATE
               value: "0"
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+            - name: DATABASE_URL
+              value: "postgres://demo:$(PGPASSWORD)@postgres:5432/demo"
           readinessProbe:
             httpGet:
               path: /healthz
