@@ -32,16 +32,17 @@ spec:
             - ON_ERROR_STOP=1
             - -c
             - |
-              DO $$
+              DO '
               BEGIN
                 IF EXISTS (
                   SELECT 1 FROM information_schema.columns
-                  WHERE table_name = 'items' AND column_name = 'name'
+                  WHERE table_name = ''items'' AND column_name = ''name''
                 ) THEN
                   UPDATE items SET display_name = name WHERE display_name IS NULL;
                   ALTER TABLE items DROP COLUMN name;
                 END IF;
-              END $$;
+              END;
+              ';
           resources:
             requests:
               cpu: 25m
