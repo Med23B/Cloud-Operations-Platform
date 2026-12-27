@@ -1,0 +1,50 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: demo-app-migrate-contract
+  namespace: demo-app
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: psql
+          image: postgres:16-alpine
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+          command:
+            - psql
+            - -h
+            - postgres
+            - -U
+            - demo
+            - -d
+            - demo
+            - -v
+            - ON_ERROR_STOP=1
+            - -c
+            - |
+              DO $$
+              BEGIN
+                IF EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_name = 'items' AND column_name = 'name'
+                ) THEN
+                  UPDATE items SET display_name = name WHERE display_name IS NULL;
+                  ALTER TABLE items DROP COLUMN name;
+                END IF;
+              END $$;
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
