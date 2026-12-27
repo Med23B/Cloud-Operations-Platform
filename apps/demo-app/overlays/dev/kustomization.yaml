@@ -3,7 +3,8 @@ kind: Kustomization
 resources:
   - ../../base
   - postgres.yaml
-  - migrate-expand.yaml
+  # - migrate-expand.yaml
+  - migrate-contract.yaml
   - rollout.yaml
   - analysis-template.yaml
   - httproute.yaml
