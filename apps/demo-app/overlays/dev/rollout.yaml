@@ -37,6 +37,8 @@ spec:
           env:
             - name: ERROR_RATE
               value: "0"
+            - name: LEAK_BYTES_PER_REQUEST
+              value: "32768"
             - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
