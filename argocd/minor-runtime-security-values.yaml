@@ -4,3 +4,8 @@ customRules:
       condition: >
         and not (k8s.ns.name = "demo-app" and container.name in ("curl", "postgres"))
       append: true
+    - list: minor_sa_token_allowed_procs
+      append: true
+      items:
+        - argocd-repo-ser
+        - rollouts-contro
