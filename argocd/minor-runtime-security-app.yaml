@@ -14,15 +14,12 @@ spec:
       helm:
         releaseName: falco
         valueFiles:
-          - $values/minor/values/falco.yaml
-          - $values/minor/values/rules.yaml
-          - $minoroverride/minor-runtime-security-values.yaml
-    - repoURL: https://github.com/Cloud-Operations-UCLL/cloud-operations-2627-evaluation-groups-group-9.git
-      targetRevision: main
-      ref: values
+          - $values/values/falco.yaml
+          - $values/values/rules.yaml
+          - $values/argocd/minor-runtime-security-values.yaml
     - repoURL: https://github.com/Med23B/Cloud-Operations-Platform.git
       targetRevision: main
-      ref: minoroverride
+      ref: values
   destination:
     server: https://kubernetes.default.svc
     namespace: minor-runtime-security
