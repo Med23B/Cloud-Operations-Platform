@@ -1,0 +1,72 @@
+# detect-only runtime security using modern eBPF (Talos-compatible)
+driver:
+  kind: modern_ebpf
+
+tty: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 768Mi
+
+metrics:
+  enabled: true
+
+# only mount containerd CRI socket for pod/namespace metadata
+collectors:
+  containerEngine:
+    engines:
+      docker:
+        enabled: false
+      podman:
+        enabled: false
+      containerd:
+        enabled: false
+      cri:
+        sockets:
+          - /run/containerd/containerd.sock
+      lxc:
+        enabled: false
+      libvirt_lxc:
+        enabled: false
+      bpm:
+        enabled: false
+
+# no background rules polling sidecar needed
+falcoctl:
+  artifact:
+    follow:
+      enabled: false
+
+# run only our minor rules
+falco:
+  rules:
+    - disable:
+        rule: "*"
+    - enable:
+        tag: minor_runtime_security
+
+# Discord webhook loaded from optional secret falco-discord-webhook
+falcosidekick:
+  enabled: true
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  config:
+    discord:
+      minimumpriority: "notice"
+    extraEnv:
+      - name: DISCORD_WEBHOOKURL
+        valueFrom:
+          secretKeyRef:
+            name: falco-discord-webhook
+            key: DISCORD_WEBHOOKURL
+            optional: true

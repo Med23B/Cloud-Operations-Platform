@@ -1,0 +1,126 @@
+customRules:
+  minor-runtime-rules.yaml: |-
+    - list: minor_shell_binaries
+      items: [sh, bash, ash, dash, zsh, ksh, csh, tcsh, fish]
+
+    - list: minor_system_namespaces
+      items: [kube-system, argocd, monitoring, cert-manager, minor-runtime-security, envoy-gateway-system, platform-gateway, platform-certs, kyverno, argo-rollouts, vcluster]
+
+    - list: minor_sa_token_allowed_procs
+      items: [kube-apiserver, kube-controller-manager, kube-scheduler, cilium-agent, cilium-operator, cilium-envoy, envoy, envoy-gateway, coredns, metrics-server, cert-manager-controller, cert-manager-cainjector, cert-manager-webhook, argocd-server, argocd-repo-server, argocd-application-controller, argocd-applicationset-controller, argocd-dex-server, argocd-notifications-controller, prometheus, operator, prometheus-config-reloader, kube-state-metrics, node_exporter, grafana, falco, falcosidekick, kube-rbac-proxy, argo-rollouts, kyverno, kyverno-admission-controller, kyverno-background-controller, kyverno-cleanup-controller, kyverno-reports-controller, vcluster, k3s, k8s-metacollector]
+
+    - list: minor_metadata_ips
+      items: ["169.254.169.254", "169.254.170.2", "100.100.100.200", "fd00:ec2::254"]
+
+    - list: minor_host_metadata_files
+      items: [/etc/machine-id, /sys/class/dmi/id/product_uuid, /sys/devices/virtual/dmi/id/product_uuid, /host/etc/os-release]
+
+    - list: minor_metadata_allowed_procs
+      items: [falco, node_exporter, cilium-agent]
+
+    - list: minor_miner_binaries
+      items: [xmrig, minerd, cpuminer, ethminer, cgminer, bfgminer, ccminer, t-rex, nbminer, lolminer, phoenixminer, claymore, kawpowminer]
+
+    - list: minor_miner_ports
+      items: [3333, 4444, 5555, 14433, 14444, 45560, 45700]
+
+    - macro: minor_spawned_process
+      condition: (evt.type in (execve, execveat) and evt.dir=<)
+
+    - macro: minor_open_read
+      condition: (evt.type in (open, openat, openat2) and evt.is_open_read=true and fd.typechar='f' and fd.num>=0)
+
+    # catches failed connect attempts too (needed for 169.254.169.254 on bare-metal)
+    - macro: minor_outbound_connect
+      condition: (evt.type=connect and evt.dir=< and (fd.typechar=4 or fd.typechar=6) and fd.sip != "127.0.0.1" and fd.sip != "::1")
+
+    - rule: Minor - Shell Started in Container
+      desc: Detect a shell process started inside a container
+      condition: >
+        minor_spawned_process and container.id != host
+        and proc.name in (minor_shell_binaries)
+        and not (k8s.ns.name in (minor_system_namespaces) and proc.tty=0)
+      output: >
+        Shell started in container (ns=%k8s.ns.name pod=%k8s.pod.name container=%container.name
+        user=%user.name proc=%proc.name parent=%proc.pname cmdline=%proc.cmdline tty=%proc.tty)
+      priority: WARNING
+      tags: [minor_runtime_security, shell]
+
+    - rule: Minor - Unexpected Service Account Token Access
+      desc: Detect a service account token read by an unexpected process
+      condition: >
+        minor_open_read and container.id != host
+        and (fd.name startswith /var/run/secrets/kubernetes.io/serviceaccount/
+             or fd.name startswith /run/secrets/kubernetes.io/serviceaccount/)
+        and fd.name endswith /token
+        and not proc.name in (minor_sa_token_allowed_procs)
+      exceptions:
+        - name: known_platform_containers
+          fields: [k8s.ns.name, container.name]
+          comps: ["=", "="]
+          values:
+            - [monitoring, grafana]
+            - [monitoring, grafana-sc-dashboard]
+            - [monitoring, grafana-sc-datasources]
+            - [monitoring, patch]
+            - [monitoring, create]
+            - [argocd, redis]
+      output: >
+        Unexpected service account token read (ns=%k8s.ns.name pod=%k8s.pod.name
+        container=%container.name user=%user.name proc=%proc.name file=%fd.name cmdline=%proc.cmdline)
+      priority: WARNING
+      tags: [minor_runtime_security, credentials]
+
+    - rule: Minor - Cloud Metadata Endpoint Access
+      desc: Detect container connection attempts to cloud metadata IPs
+      condition: >
+        minor_outbound_connect and container.id != host
+        and fd.sip in (minor_metadata_ips)
+        and not proc.name in (minor_metadata_allowed_procs)
+      output: >
+        Cloud metadata endpoint access (ns=%k8s.ns.name pod=%k8s.pod.name
+        container=%container.name proc=%proc.name dest=%fd.sip:%fd.sport cmdline=%proc.cmdline)
+      priority: CRITICAL
+      tags: [minor_runtime_security, metadata]
+
+    - rule: Minor - Host Metadata File Access
+      desc: Detect container reads of sensitive host identity files
+      condition: >
+        minor_open_read and container.id != host
+        and fd.name in (minor_host_metadata_files)
+        and not proc.name in (minor_metadata_allowed_procs)
+      output: >
+        Host metadata file read (ns=%k8s.ns.name pod=%k8s.pod.name
+        container=%container.name proc=%proc.name file=%fd.name cmdline=%proc.cmdline)
+      priority: WARNING
+      tags: [minor_runtime_security, metadata]
+
+    - rule: Minor - Crypto-Miner Process Detected
+      desc: Detect known crypto-miner binaries or stratum command-line patterns
+      condition: >
+        minor_spawned_process and container.id != host
+        and (proc.name in (minor_miner_binaries)
+             or proc.cmdline icontains "stratum+tcp://"
+             or proc.cmdline icontains "stratum+ssl://"
+             or proc.cmdline icontains "stratum2+tcp://"
+             or proc.cmdline icontains "--donate-level"
+             or proc.cmdline icontains "--coin="
+             or proc.cmdline icontains "xmrig"
+             or proc.cmdline icontains "cryptonight"
+             or proc.cmdline icontains "randomx")
+      output: >
+        Crypto-miner process pattern detected (ns=%k8s.ns.name pod=%k8s.pod.name
+        container=%container.name proc=%proc.name cmdline=%proc.cmdline)
+      priority: CRITICAL
+      tags: [minor_runtime_security, cryptominer]
+
+    - rule: Minor - Crypto-Miner Pool Connection
+      desc: Detect outbound connections to common mining stratum ports
+      condition: >
+        minor_outbound_connect and container.id != host
+        and fd.sport in (minor_miner_ports)
+      output: >
+        Crypto-miner pool port connection (ns=%k8s.ns.name pod=%k8s.pod.name
+        container=%container.name proc=%proc.name dest=%fd.sip:%fd.sport cmdline=%proc.cmdline)
+      priority: CRITICAL
+      tags: [minor_runtime_security, cryptominer]
