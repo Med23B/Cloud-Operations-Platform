@@ -1,7 +1,6 @@
 customRules:
   rules-extra.yaml: |
-    - list: known_platform_containers
+    - rule: Minor - Shell Started in Container
+      condition: >
+        and not (k8s.ns.name = "demo-app" and container.name in ("curl", "postgres"))
       append: true
-      items:
-        - (demo-app, curl)
-        - (demo-app, postgres)
