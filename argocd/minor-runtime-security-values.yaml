@@ -1,0 +1,7 @@
+customRules:
+  rules-extra.yaml: |
+    - list: known_platform_containers
+      append: true
+      items:
+        - (demo-app, curl)
+        - (demo-app, postgres)
