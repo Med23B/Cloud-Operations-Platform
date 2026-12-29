@@ -41,18 +41,42 @@ jobs:
             --certificate-identity-regexp 'https://github\.com/Med23B/demo-app/.*' \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
+  vuln-scan:
+    name: vuln-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Extract prod digest
+        id: prod
+        run: |
+          digest="$(sed -n -E 's/^[[:space:]]*digest:[[:space:]]*(sha256:[0-9a-f]{64}).*/\1/p' \
+            apps/demo-app/overlays/prod/kustomization.yaml | head -1)"
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        with:
+          version: v0.69.3
+      - name: Scan prod image for fixable critical vulnerabilities
+        run: |
+          trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed \
+            "${IMAGE}@${{ steps.prod.outputs.digest }}"
+
   promotion-gate:
     name: promotion-gate
     if: always()
-    needs: [render-manifests, image-signature]
+    needs: [render-manifests, image-signature, vuln-scan]
     runs-on: ubuntu-latest
     steps:
       - name: Every gate must have succeeded
         env:
           RENDER: ${{ needs.render-manifests.result }}
           SIGNATURE: ${{ needs.image-signature.result }}
+          SCAN: ${{ needs.vuln-scan.result }}
         run: |
           echo "render-manifests: $RENDER"
           echo "image-signature: $SIGNATURE"
+          echo "vuln-scan: $SCAN"
           test "$RENDER" = "success"
           test "$SIGNATURE" = "success"
+          test "$SCAN" = "success"
